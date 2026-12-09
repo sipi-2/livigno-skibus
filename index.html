@@ -447,7 +447,7 @@ const GEO={};for(const k in D.lines)GEO[k]=clean(parse(D.lines[k]));
 {const g=GEO[6949591];const i0=g.findIndex(p=>dist(p,[646,612])<8);let i1=-1;for(let i=i0;i<g.length;i++)if(dist(g[i],[397,1025])<6){i1=i;break}const t=g.slice(i0,i1+1).concat([[388,1033],[362,1053],[384,990],[394,975]]);GEO.S1=t;GEO.S2=t.slice().reverse()}
 const PATHS={...Object.fromEntries(Object.entries(REL).map(([k,v])=>[k,[GEO[v[0]],GEO[v[1]]]])),S:[GEO.S1,GEO.S2]};
 // odstranit drobné smyčky a otočky (kruhové objezdy, otáčení u zastávky) do 300 m, aby se čára nezamotávala
-function deloop(P){const out=P.slice();for(let i=0;i<out.length;i++){let len=0;for(let j=i+1;j<out.length&&j<i+14;j++){len+=dist(out[j-1],out[j]);if(len>60)break;if(j>i+1&&dist(out[i],out[j])<6){out.splice(i+1,j-i);break}}}return out}
+function deloop(P){const out=P.slice();for(let i=0;i<out.length;i++){let len=0;for(let j=i+1;j<out.length&&j<i+14;j++){len+=dist(out[j-1],out[j]);if(len>60)break;if(j>i+1&&dist(out[i],out[j])<6){let far=0;for(let q=i+1;q<j;q++)far=Math.max(far,dist(out[i],out[q]));if(far<14){out.splice(i+1,j-i);break}}}}return out}
 for(const k in PATHS)PATHS[k]=PATHS[k].map(deloop);
 // kolečka 1–4 začínají i končí v Dala Gesa: oříznout kousek objížďky za zastávkou, ať se tam čáry nepletou
 {const DG=D.S[19],near=(P,a,b)=>{let bi=a,bd=1e9;for(let i=a;i<b;i++){const d=dist(P[i],DG);if(d<bd){bd=d;bi=i}}return bi};
