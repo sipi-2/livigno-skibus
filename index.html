@@ -135,7 +135,13 @@ main{overflow:hidden;position:relative}
 .zb button svg{width:24px;height:24px}
 .vw{position:absolute;left:10px;bottom:12px;display:flex;gap:6px;z-index:2}
 .vw button{appearance:none;min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:650;font-size:15px;box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer}
-.mleg{position:absolute;left:10px;top:74px;z-index:2;font-size:13px;color:var(--mut);background:color-mix(in srgb,var(--bg) 85%,transparent);border-radius:8px;padding:4px 8px;pointer-events:none}
+.mleg{position:absolute;left:8px;top:76px;z-index:2;display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.mleg button{appearance:none;border:0;background:none;min-height:38px;padding:0 11px;font-size:13.5px;font-weight:700;color:var(--mut);display:flex;align-items:center;gap:6px;cursor:pointer}
+.mleg button+button{border-left:1px solid var(--line)}
+.mleg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mleg i{display:inline-block;width:18px;height:0;border-top:4px solid currentColor;border-radius:2px}
+.mleg i.da{border-top-style:dashed}
+.mleg:empty{display:none}
 </style>
 <section class="view" id="v-map" role="tabpanel">
   <div class="mapbox" id="mapbox"><svg id="map" role="img" aria-label="Mapa vybrané linky"></svg></div>
@@ -195,6 +201,12 @@ main{overflow:hidden;position:relative}
 .ft tbody th{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;font-weight:600;white-space:normal;min-width:128px;max-width:150px;font-size:14px;line-height:1.2;border-right:1px solid var(--line)}
 .ft thead th{position:sticky;top:0;z-index:2;background:var(--card);font-size:12px;color:var(--mut);font-weight:700}
 .ft thead th:first-child{left:0;z-index:3;text-align:left}
+.tthd{position:sticky;left:0;color:#fff;font-weight:800;font-size:18px;padding:8px 12px;letter-spacing:.01em}
+.ft tr.turn th,.ft tr.turn td{border-top:2px solid var(--ink)}
+.ft td.sc,.ft thead th.sc{background:light-dark(#d9dde1,#2b333a)}
+.ft thead th{font-size:12px}
+.ft tbody tr:nth-child(even) th,.ft tbody tr:nth-child(even) td:not(.nx):not(.sc){background:light-dark(#eef1f3,#151c22)}
+.ft.multi thead th{position:static}.ft.multi thead th:first-child{position:sticky;left:0;top:auto}
 .ft td.p{color:var(--mut);opacity:.5}
 .ft td.e{color:var(--mut);opacity:.35}
 .ft .nx{background:color-mix(in srgb,var(--lc) 22%,transparent)}
@@ -204,7 +216,7 @@ main{overflow:hidden;position:relative}
 .ttn{padding:8px 12px calc(8px + 0px);font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
 </style>
 <section class="view" id="v-tt" role="tabpanel">
-  <div class="tth"><div class="ttc" id="ttchips"></div><div class="half" id="tthalf"></div></div>
+  <div class="tth"><div class="ttc" id="ttchips"></div></div>
   <div class="ttw" id="ttw"></div>
   <div class="ttn" id="ttnote"></div>
 </section>
@@ -290,9 +302,10 @@ const ymdOf=s=>{const [d,m,y]=s.split('.');return +(y+m+d)};
 const disp=n=>n.replace(/\bfr\.\s*/g,'').replace(' (OFF)','').replace(' (I)','').replace(/^Bus Station.*/,'Bus Station').replace(/\s+/g,' ').trim();
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const OSM={};D.S.forEach((s,i)=>{OSM[norm(s[2])]=i});
+const ALIAS={'Trepalle, SS301 8471':'SS301 8539'}; // v řádu 8471, v OpenStreetMap 8539 – stejná zastávka
 const GM=new Map();
 for(const l in TT){TT[l].rows.forEach((r,ri)=>{const nm=disp(r[0]),k=norm(nm);let g=GM.get(k);if(!g){g={k,name:nm,rows:[],pts:[]};GM.set(k,g)}g.rows.push([l,ri]);
-  for(const c of [r[0],r[0].replace('Trepalle, ',''),nm,nm.replace('Trepalle, ','')]){const i=OSM[norm(c)];if(i!=null){g.pts.push(D.S[i]);break}}})}
+  for(const c of [r[0],r[0].replace('Trepalle, ',''),nm,nm.replace('Trepalle, ',''),ALIAS[nm]||'']){const i=OSM[norm(c)];if(i!=null){g.pts.push(D.S[i]);break}}})}
 const GL=[...GM.values()].sort((a,b)=>a.name.localeCompare(b.name,'cs'));
 GL.forEach(g=>{if(g.pts.length)g.xy=[g.pts.reduce((s,p)=>s+p[0],0)/g.pts.length,g.pts.reduce((s,p)=>s+p[1],0)/g.pts.length];g.lines=[...new Set(g.rows.map(r=>r[0]))].sort()});
 const byK=k=>GM.get(k);
@@ -430,13 +443,25 @@ const parse=s=>s.split(' ').map(p=>p.split(',').map(Number));
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function clean(p){let a=p.slice();for(let it=0;it<4;it++){const b=[a[0]];for(let i=1;i<a.length;i++)if(dist(a[i],b[b.length-1])>=3)b.push(a[i]);a=b;if(a.length<3)break;const c=[a[0]];for(let i=1;i<a.length-1;i++){if(dist(c[c.length-1],a[i+1])<5&&dist(c[c.length-1],a[i])<9){i++;continue}c.push(a[i])}const last=a[a.length-1];if(dist(c[c.length-1],last)>0)c.push(last);a=c}return a}
 const GEO={};for(const k in D.lines)GEO[k]=clean(parse(D.lines[k]));
-{const g=GEO[6949591];const i0=g.findIndex(p=>dist(p,[646,612])<8),i1=g.findIndex(p=>dist(p,[567,806])<6);const s=GEO[16859050];const j=s.findIndex(p=>dist(p,[565,815])<6);const t=g.slice(i0,i1+1).concat(s.slice(j));GEO.S1=t;GEO.S2=t.slice().reverse()}
+// Skilink: Mottolino → SS301 → Freita (trasa zelené) → Saroch/Freita → nahoru po Saroch ke Carosellu
+{const g=GEO[6949591];const i0=g.findIndex(p=>dist(p,[646,612])<8);let i1=-1;for(let i=i0;i<g.length;i++)if(dist(g[i],[397,1025])<6){i1=i;break}const t=g.slice(i0,i1+1).concat([[388,1033],[362,1053],[384,990],[394,975]]);GEO.S1=t;GEO.S2=t.slice().reverse()}
 const PATHS={...Object.fromEntries(Object.entries(REL).map(([k,v])=>[k,[GEO[v[0]],GEO[v[1]]]])),S:[GEO.S1,GEO.S2]};
+// odstranit drobné smyčky a otočky (kruhové objezdy, otáčení u zastávky) do 300 m, aby se čára nezamotávala
+function deloop(P){const out=P.slice();for(let i=0;i<out.length;i++){let len=0;for(let j=i+1;j<out.length&&j<i+14;j++){len+=dist(out[j-1],out[j]);if(len>60)break;if(j>i+1&&dist(out[i],out[j])<6){out.splice(i+1,j-i);break}}}return out}
+for(const k in PATHS)PATHS[k]=PATHS[k].map(deloop);
+// kolečka 1–4 začínají i končí v Dala Gesa: oříznout kousek objížďky za zastávkou, ať se tam čáry nepletou
+{const DG=D.S[19],near=(P,a,b)=>{let bi=a,bd=1e9;for(let i=a;i<b;i++){const d=dist(P[i],DG);if(d<bd){bd=d;bi=i}}return bi};
+ ['1','2','3','4'].forEach(k=>{let [P1,P2]=PATHS[k];const i1=near(P1,0,Math.floor(P1.length*.3)),i2=near(P2,Math.floor(P2.length*.7),P2.length);
+   PATHS[k]=[[DG,...P1.slice(i1+1)],[...P2.slice(0,i2),DG]]})
+ // konečná Gerus, Alberghi (3, 4): bez otočky za zastávkou
+ const GA=D.S[0],nr=(P,a,b)=>{let bi=a,bd=1e9;for(let i=a;i<b;i++){const d=dist(P[i],GA);if(d<bd){bd=d;bi=i}}return bi};
+ ['3','4'].forEach(k=>{const [P1,P2]=PATHS[k];const j1=nr(P1,Math.floor(P1.length*.6),P1.length),j2=nr(P2,0,Math.floor(P2.length*.4));
+   PATHS[k]=[[...P1.slice(0,j1),GA],[GA,...P2.slice(j2+1)]]})}
 const KEY=[[19,'Dala Gesa','r','t'],[58,'Forcola','r','t'],[0,'Gerus, Alberghi','r','t'],[1,'Teola 1','r','l'],[8,'Carosello 3000','l','l'],[6,'S. Rocco','l',''],[10,'Freita, Casa Sanità','r',''],[49,'Florin · Amerikan','l','l'],[50,'Florin · Palipert','l','l'],[14,'Bus Station','l',''],[16,'Pontiglia/Taglieda','l',''],[26,'Mottolino','r','l'],[18,'Li Pont','r',''],[20,'Cassana','l','l'],[22,'Valandrea','l','l'],[42,'Aquagranda','r','t'],[44,'Rasia, Lago','r',''],[48,'Canton/Molin','l',''],[63,'Pemont','r',''],[64,'Restel','r',''],[33,'Rin','l',''],[12,'Pedrana','r',''],[5,'Borch/Svanon','r',''],[3,'Freita 1021','r',''],[80,"Passo d'Eira",'t','l'],[81,'Monte Sponda','t','l'],[76,'Segg. 8','l','l'],[68,'Plan/Ross','l','t'],[66,'Trepalle Campaccio','l','t']];
 const VIEWS={town:[300,150,760,1080],all:[20,20,1400,1890],tre:[600,520,1440,1120]};
 const svg=$('#map'),box=$('#mapbox');
 let cur=store.line&&LC[store.line]?store.line:'1',vb={x:0,y:0,w:1,h:1},cw=1,ch=1,mapSel=null,mapReady=false;
-function offset(pts,d){const n=pts.length;return pts.map((p,i)=>{const nr=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
+function offset(pts,d0){const n=pts.length;return pts.map((p,i)=>{const d=Array.isArray(d0)?d0[i]:d0;const nr=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]};
   const n1=i>0?nr(pts[i-1],p):null,n2=i<n-1?nr(p,pts[i+1]):null;let v=n1&&n2?[n1[0]+n2[0],n1[1]+n2[1]]:(n1||n2);const m=Math.hypot(v[0],v[1]);
   if(m<.3){const r=n1||n2;return[p[0]+r[0]*d,p[1]+r[1]*d]}v=[v[0]/m,v[1]/m];const r=n1||n2;const s=d/Math.max(.6,v[0]*r[0]+v[1]*r[1]);return[p[0]+v[0]*s,p[1]+v[1]*s]})}
 const pl=p=>p.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ');
@@ -444,6 +469,15 @@ function chevrons(pts,step,sz,sw){let out='',acc=step*.5;for(let i=1;i<pts.lengt
   while(t<len){const x=a[0]+(b[0]-a[0])*t/len,y=a[1]+(b[1]-a[1])*t/len;out+=`<path d="M${-sz},${-sz} L${sz*.7},0 L${-sz},${sz}" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${ang.toFixed(0)})"/>`;t+=step}acc=t-len}return out}
 const net=[...new Set(Object.values(GEO).map(g=>pl(g)))];
 function lineGroups(id){return id==='S'?[byK('bondicabmottolino3'),byK('sarochcabcarosello300011')]:GL.filter(g=>g.lines.includes(id))}
+const LANES={};
+function lanesFor(id){if(LANES[id])return LANES[id];
+  const segs=[],segD=(px,py,s)=>{const t=Math.max(0,Math.min(1,((px-s.a[0])*s.dx+(py-s.a[1])*s.dy)/(s.L*s.L)));return Math.hypot(s.a[0]+t*s.dx-px,s.a[1]+t*s.dy-py)};
+  const out=PATHS[id].map((P,pi)=>{const sl=[];
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;let lane=0;
+      for(const q of segs){if(q.pi===pi&&i-q.i<12)continue;if(segD(mx,my,q)<5&&(dx*q.dx+dy*q.dy)/(L*q.L)>.6)lane=Math.max(lane,q.lane+1)}
+      lane=Math.min(lane,2);segs.push({a,dx,dy,L,lane,pi,i});sl.push(lane)}
+    return P.map((_,i)=>Math.max(sl[i-1]??0,sl[i]??0))});
+  return LANES[id]=out}
 function draw(){
   if(!mapReady)return;
   const k=cw/vb.w,u=1/k,l=LC[cur],[P1,P2]=PATHS[cur];
@@ -452,9 +486,9 @@ function draw(){
   s+=D.rivers.map(r=>`<polyline points="${r}" fill="none" class="rv" stroke-width="${2.5*u}"/>`).join('');
   s+=D.roads.map(r=>`<polyline points="${r[1]}" fill="none" class="rd" stroke-width="${4*u}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
   s+=net.map(p=>`<polyline points="${p}" fill="none" class="nt" stroke-width="${5*u}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
-  const W=7*u,off=5*u;
-  [[offset(P1,off),''],[offset(P2,off),`${12*u} ${7*u}`]].forEach(([p,dash])=>{s+=`<polyline points="${pl(p)}" fill="none" class="ha" stroke-width="${W+4*u}" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pl(p)}" fill="none" stroke="${l.col}" stroke-width="${W}" stroke-linejoin="round" stroke-linecap="round"${dash?` stroke-dasharray="${dash}"`:''}/>`});
-  [P1,P2].forEach(p=>{s+=chevrons(offset(p,off),70*u,3.4*u,2*u)});
+  const W=6*u,[L1,L2]=lanesFor(cur),one=mdir!=='both'&&cur!=='S',offA=L=>L.map(x=>((one?0:4.5)+x*12)*u),o1=offA(L1),o2=offA(L2);
+  [[offset(P1,o1),'',mdir!=='zpet'||cur==='S'],[offset(P2,o2),`${11*u} ${6*u}`,mdir!=='tam'||cur==='S']].filter(x=>x[2]).forEach(([p,dash])=>{s+=`<polyline points="${pl(p)}" fill="none" class="ha" stroke-width="${W+3*u}" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${pl(p)}" fill="none" stroke="${l.col}" stroke-width="${W}" stroke-linejoin="round" stroke-linecap="round"${dash?` stroke-dasharray="${dash}"`:''}/>`});
+  [[P1,o1,mdir!=='zpet'||cur==='S'],[P2,o2,mdir!=='tam'||cur==='S']].filter(x=>x[2]).forEach(([p,o])=>{s+=chevrons(offset(p,o),70*u,3*u,1.8*u)});
   const lg=new Set(lineGroups(cur).map(g=>g.k)),keyPts=new Set(KEY.map(q=>D.S[q[0]].join()));
   GL.forEach(g=>{if(!g.xy||!lg.has(g.k))return;s+=`<circle cx="${g.xy[0].toFixed(1)}" cy="${g.xy[1].toFixed(1)}" r="${3.6*u}" fill="var(--bg)" class="son" stroke-width="${1.8*u}"/>`});
   const fs=14*u,hs=4*u,LP={r:[9,5,'start'],l:[-9,5,'end'],t:[0,-10,'middle'],b:[0,19,'middle']};
@@ -463,14 +497,15 @@ function draw(){
     s+=kind==='l'?`<rect x="${x-5.5*u}" y="${y-5.5*u}" width="${11*u}" height="${11*u}" rx="${1.6*u}" class="${on?'fon':'fdm'}" stroke="var(--bg)" stroke-width="${1.8*u}"/>`
       :`<circle cx="${x}" cy="${y}" r="${(kind==='t'?6.5:4.6)*u}" fill="var(--bg)" class="${on?'son':'sdm'}" stroke-width="${(kind==='t'?3:2.2)*u}"/>`;
     s+=`<text x="${x+dx*u}" y="${y+dy*u}" text-anchor="${an}" font-size="${(kind==='t'&&on?17:14)*u}" stroke-width="${hs}" class="${on?'':'off'}">${esc(t)}</text>`});
-  if(mapSel&&mapSel.xy){const [x,y]=mapSel.xy;s+=`<circle cx="${x}" cy="${y}" r="${13*u}" fill="none" stroke="${l.col}" stroke-width="${4*u}"/><text x="${x+16*u}" y="${y-12*u}" font-size="${16*u}" stroke-width="${hs}">${esc(mapSel.name)}</text>`}
+  if(mapSel&&mapSel.xy){const [x,y]=mapSel.xy,lab=k>2.2||KEY.some(q=>dist(D.S[q[0]],[x,y])<10);s+=`<circle cx="${x}" cy="${y}" r="${13*u}" fill="none" stroke="${l.col}" stroke-width="${4*u}"/>`;if(!lab)s+=`<text x="${x+16*u}" y="${y-12*u}" font-size="${16*u}" stroke-width="${hs}">${esc(mapSel.name)}</text>`}
   if(gpsXY){const [x,y]=gpsXY;s+=`<circle cx="${x}" cy="${y}" r="${Math.max(gpsAcc/5,12*u)}" class="meh"/><circle cx="${x}" cy="${y}" r="${7*u}" class="me" stroke-width="${2.5*u}"/>`}
   svg.innerHTML=s;
-  $('#mleg').textContent=cur==='S'?'Skilink · oběma směry':'plná = dolů z Dala Gesa · čárkovaná = zpět';
+  $('#mleg').innerHTML=cur==='S'?'':[['both','Obě'],['tam','<i></i>'+(cur==='5'?'Tam':'Dolů')],['zpet','<i class="da"></i>'+(cur==='5'?'Zpět':'Nahoru')]].map(([v,t])=>`<button data-md="${v}" aria-pressed="${mdir===v}">${t}</button>`).join('');
 }
 let raf=0;const req=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 function measure(){const r=box.getBoundingClientRect();cw=r.width||1;ch=r.height||1}
-let userMoved=false,preset='town';
+let userMoved=false,preset='town',mdir='both';
+$('#mleg').addEventListener('click',e=>{const b=e.target.closest('[data-md]');if(b){mdir=b.dataset.md;req()}});
 function fit(v){preset=v;userMoved=false;const [x0,y0,x1,y1]=VIEWS[v];let w=x1-x0,h=y1-y0;if(w/h>cw/ch)h=w*ch/cw;else w=h*cw/ch;vb={x:(x0+x1)/2-w/2,y:(y0+y1)/2-h/2+40*h/ch,w,h};req()}
 function zoomAt(f,px,py){userMoved=true;const mx=vb.x+px/cw*vb.w,my=vb.y+py/ch*vb.h;let w=Math.max(50,Math.min(2600,vb.w/f));const h=w*ch/cw;vb={x:mx-px/cw*w,y:my-py/ch*h,w,h};req()}
 new ResizeObserver(()=>{const ow=cw,oh=ch;measure();if(cw<10||ch<10){cw=ow;ch=oh;return}if(!mapReady){mapReady=true;fit(cur==='5'?'tre':'town');return}if(!userMoved){fit(preset);return}const cx=vb.x+vb.w/2,cy=vb.y+vb.h/2,w=vb.w*cw/ow,h=w*ch/cw;vb={x:cx-w/2,y:cy-h/2,w,h};req()}).observe(box);
@@ -501,27 +536,31 @@ function tick(){$('#clk').textContent=now().hm;if(view==='dep'&&document.activeE
 let ttL=store.ttl&&TT[store.ttl]?store.ttl:'1',ttH=0,ttHL=-1;
 const TLINES=LINES.filter(l=>TT[l.id]);
 $('#ttchips').addEventListener('click',e=>{const b=e.target.closest('.lc');if(!b)return;ttL=b.dataset.l;store.ttl=ttL;save();ttHL=-1;renderTT(true)});
-$('#tthalf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ttH=+b.dataset.h;ttHL=-1;renderTT(true)});
 $('#shb').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(!b)return;const [l,r]=b.dataset.tt.split('|');closeSheet();ttL=l;ttH=+r>=TT[l].turn?1:0;ttHL=+r;show('tt');renderTT(true)});
+const LNAME={'1':'LINEA BLU','2':'LINEA VERDE','3':'LINEA ROSSA','4':'LINEA GIALLA','5':'TREPALLE'};
 function renderTT(scroll){
-  const t=TT[ttL],L=LC[ttL],n=now().min,ok=valid(ttL);
+  const t=TT[ttL],L=LC[ttL],n=now().min,ok=valid(ttL),C=t.rows[0][1].length,R=t.rows;
   $('#ttchips').innerHTML=`<div class="lrow6" style="--n:${TLINES.length}">`+TLINES.map(l=>`<button class="lc" data-l="${l.id}" aria-pressed="${l.id===ttL}" aria-label="Linka ${esc(l.name)}">${badge(l.id)}<span>${esc(l.name)}</span></button>`).join('')+'</div>';
-  const lab=ttL==='5'?['Tam → Trepalle','Zpět → Livigno']:['Dolů → '+L.dest[0],'Nahoru → Dala Gesa'],shl=ttL==='5'?lab:['↓ '+L.dest[0].replace(' (Teola 1)',''),'↑ Dala Gesa'];
-  $('#tthalf').innerHTML=lab.map((x,i)=>`<button data-h="${i}" aria-pressed="${i===ttH}"><span class="hl1">${esc(x)}</span><span class="hs1">${esc(shl[i])}</span></button>`).join('');
-  const a=ttH?t.turn:0,b=ttH?t.rows.length:t.turn,rows=t.rows.slice(a,b),C=t.rows[0][1].length;
-  const cols=[...Array(C).keys()].filter(c=>rows.some(r=>r[1][c]));
-  const lastT=c=>{for(let i=rows.length-1;i>=0;i--)if(rows[i][1][c])return tm(rows[i][1][c]);return -1};
-  const nxc=ok?cols.find(c=>lastT(c)>=n):undefined;
-  const sch=c=>school(ttL,c);
-  let h=`<table class="ft" style="--lc:${L.col}"><thead><tr><th>${ttL==='5'?'spoj':'zastávka'}</th>${cols.map((c,i)=>`<th class="${c===nxc?'nx':''}">${ttL==='5'?(c+1):(i+1)}${sch(c)?' š':''}</th>`).join('')}</tr></thead><tbody>`;
-  rows.forEach((r,i)=>{const ri=a+i;h+=`<tr class="${KEYRX.test(r[0])?'k':''}${ri===ttHL?' hl':''}"><th>${esc(r[0].replace(' (OFF)',' ⁽ᴼᶠᶠ⁾'))}</th>${cols.map(c=>{const v=r[1][c];if(!v)return `<td class="e${c===nxc?' nx':''}">·</td>`;return `<td class="${ok&&lastT(c)<n?'p':''}${c===nxc?' nx':''}">${v}</td>`}).join('')}</tr>`});
-  h+='</tbody></table>';
+  // bloky jako v PDF: linky 1–4 jedna tabulka, hnědá dva směry pod sebou
+  const blocks=ttL==='5'?[[0,t.turn,'direzione: TREPALLE'],[t.turn,R.length,'direzione: LIVIGNO']]:[[0,R.length,'']];
+  const fit=(t.turn&&ttL!=='5')?t.turn:-1;
+  let h=`<div class="tthd" style="background:${L.col}">${ttL} – ${LNAME[ttL]}</div><table class="ft${ttL==='5'?' multi':''}" style="--lc:${L.col}">`;
+  blocks.forEach(([a,b,title])=>{
+    const cols=ttL==='5'?[...Array(C).keys()]:[...Array(C).keys()].filter(c=>R.slice(a,b).some(r=>r[1][c]));
+    const lastT=c=>{for(let i=b-1;i>=a;i--)if(R[i][1][c])return tm(R[i][1][c]);return -1};
+    const nxc=ok?cols.find(c=>lastT(c)>=n):undefined;
+    if(title)h+=`<thead><tr><th>${title}</th>${cols.map(c=>`<th class="${c===nxc?'nx':''}${school(ttL,c)?' sc':''}">${c+1}</th>`).join('')}</tr></thead>`;
+    h+='<tbody>';
+    for(let ri=a;ri<b;ri++){const r=R[ri];h+=`<tr class="${KEYRX.test(r[0])?'k':''}${ri===ttHL?' hl':''}${ri===fit?' turn':''}"><th>${esc(r[0])}</th>${cols.map(c=>{const v=r[1][c];const sc=school(ttL,c)?' sc':'';if(!v)return `<td class="e${c===nxc?' nx':''}${sc}"></td>`;return `<td class="${ok&&lastT(c)<n?'p':''}${c===nxc?' nx':''}${sc}">${v}</td>`}).join('')}</tr>`}
+    h+='</tbody>'});
+  h+='</table>';
   $('#ttw').innerHTML=h;
-  $('#ttnote').innerHTML=`Platí od ${esc(t.from)}${ok?'':' (zatím neplatí)'} · zvýrazněný sloupec = spoj, který právě jede nebo pojede nejdřív${t.school?' · š = jen ve školní dny':''}${ttL==='5'?'':' · '+cols.length+' spojů'}`;
-  if(scroll){const w=$('#ttw');w.scrollTop=0;const th=w.querySelector('thead th.nx');w.scrollLeft=th?Math.max(0,th.offsetLeft-150):0;
+  $('#ttnote').innerHTML=`Stagione invernale · platí od ${esc(t.from)}${ok?'':' (zatím neplatí)'} · barevný sloupec = spoj, který právě jede nebo pojede nejdřív${t.school?' · šedé sloupce 1 a 6 = jen ve školní dny':''}`;
+  if(scroll){const w=$('#ttw');w.scrollTop=0;const cell=w.querySelector('.nx');w.scrollLeft=cell?Math.max(0,cell.offsetLeft-170):0;
     if(ttHL>=0){const tr=w.querySelector('tr.hl');if(tr)w.scrollTop=Math.max(0,tr.offsetTop-120)}}
 }
 const KEYRX=/Cab\.|Segg|Skilift|Seggiovia|Bus Station|Dala Gesa$|Forcola|Alberghi|Arneira/;
+window.skibusView=(x,y,w,line,md)=>{show('map');if(line){cur=line;renderChips()}if(md)mdir=md;userMoved=true;vb.w=w;vb.h=w*ch/cw;vb.x=x-w/2;vb.y=y-vb.h/2;draw()}; // pro testy
 initDep();renderChips();tick();setInterval(tick,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 
